@@ -86,11 +86,13 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       _controller = null;
       _rearController = null;
       _frontController = null;
-      _teardown = Future.wait([
-        if (single != null) single.dispose(),
-        if (rear != null) rear.dispose(),
-        if (front != null) front.dispose(),
-      ]);
+      _teardown = () async {
+        // Đóng nối tiếp front -> rear: HAL emulator/máy cũ dễ kẹt khi đóng
+        // song song 2 session.
+        if (front != null) await front.dispose();
+        if (rear != null) await rear.dispose();
+        if (single != null) await single.dispose();
+      }();
     } else if (state == AppLifecycleState.resumed) {
       _ensureSetup();
     }
@@ -98,6 +100,9 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
 
   void _ensureSetup() {
     _setupFuture ??= (_teardown ?? Future<void>.value())
+        // Cho HAL chốt hẳn session cũ trước khi reopen — reopen ngay sau
+        // dispose khiến preview cam sau chết im lặng trên emulator.
+        .then((_) => Future<void>.delayed(const Duration(milliseconds: 400)))
         .then((_) => _setup())
         .whenComplete(() => _setupFuture = null);
   }
