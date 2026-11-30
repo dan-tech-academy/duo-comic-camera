@@ -55,6 +55,10 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   /// preview mở lại bị chết im lặng (đen).
   Future<void>? _teardown;
 
+  /// App đang background. Setup bị cooldown chen giữa phải bỏ qua khi cờ
+  /// này bật — không được mở camera lúc app không hiển thị.
+  bool _inBackground = false;
+
   XFile? _rearShot;
   XFile? _frontShot;
 
@@ -80,29 +84,42 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
+      _inBackground = true;
       final single = _controller;
       final rear = _rearController;
       final front = _frontController;
       _controller = null;
       _rearController = null;
       _frontController = null;
-      _teardown = () async {
-        // Đóng nối tiếp front -> rear: HAL emulator/máy cũ dễ kẹt khi đóng
-        // song song 2 session.
-        if (front != null) await front.dispose();
-        if (rear != null) await rear.dispose();
-        if (single != null) await single.dispose();
-      }();
+      // Chỉ tạo teardown khi thật sự có camera để đóng — inactive lặp lại
+      // (inactive -> paused) không được ghi đè teardown đang chạy bằng
+      // future rỗng, kẻo setup sau resume nhảy cooldown quá sớm.
+      if (single != null || rear != null || front != null) {
+        _teardown = () async {
+          // Đóng nối tiếp front -> rear: HAL emulator/máy cũ dễ kẹt khi đóng
+          // song song 2 session.
+          if (front != null) await front.dispose();
+          if (rear != null) await rear.dispose();
+          if (single != null) await single.dispose();
+        }();
+      }
     } else if (state == AppLifecycleState.resumed) {
+      _inBackground = false;
       _ensureSetup();
     }
   }
 
   void _ensureSetup() {
-    _setupFuture ??= (_teardown ?? Future<void>.value())
+    if (_setupFuture != null) return;
+    final teardown = _teardown;
+    _teardown = null;
+    _setupFuture = (teardown ?? Future<void>.value())
         // Cho HAL chốt hẳn session cũ trước khi reopen — reopen ngay sau
         // dispose khiến preview cam sau chết im lặng trên emulator.
-        .then((_) => Future<void>.delayed(const Duration(milliseconds: 400)))
+        // Cold launch không có teardown thì không chờ.
+        .then((_) => teardown == null
+            ? Future<void>.value()
+            : Future<void>.delayed(const Duration(milliseconds: 400)))
         .then((_) => _setup())
         .whenComplete(() => _setupFuture = null);
   }
@@ -146,6 +163,9 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       });
       return;
     }
+    // User rời app trong lúc cooldown/setup -> tuyệt đối không mở camera
+    // khi đang background. Resume sau sẽ chạy setup mới.
+    if (!mounted || _inBackground) return;
     await _initDual(rearDesc, frontDesc);
   }
 
