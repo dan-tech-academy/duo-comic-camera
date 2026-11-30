@@ -20,15 +20,22 @@ void main() {
     // Chờ camera khởi tạo xong (nút SNAP! xuất hiện).
     await _waitFor(tester, find.text('SNAP!'));
 
-    // Shot 1: camera sau → app auto-flip sang camera trước.
+    // Dual mode (2 camera đồng thời): 1 SNAP! chụp cả 2 -> editor mở ngay.
+    // Sequential fallback (máy không hỗ trợ concurrent): SNAP! shot 1 ->
+    // auto-flip -> SNAP! shot 2.
     await tester.tap(find.text('SNAP!'));
     await tester.pump(const Duration(milliseconds: 300));
-    await _waitFor(tester, find.text('SNAP!'), timeout: const Duration(seconds: 20));
-
-    // Shot 2: camera trước → editor mở.
-    await tester.tap(find.text('SNAP!'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await _waitFor(tester, find.text('DUO COMIC!'), timeout: const Duration(seconds: 20));
+    final editorFound = await _tryWaitFor(
+      tester,
+      find.text('DUO COMIC!'),
+      timeout: const Duration(seconds: 20),
+    );
+    if (!editorFound) {
+      await _waitFor(tester, find.text('SNAP!'), timeout: const Duration(seconds: 20));
+      await tester.tap(find.text('SNAP!'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await _waitFor(tester, find.text('DUO COMIC!'), timeout: const Duration(seconds: 20));
+    }
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
     // Thêm sticker POW! vào canvas.
@@ -108,4 +115,18 @@ Future<void> _waitFor(
     if (finder.evaluate().isNotEmpty) return;
   }
   throw TestFailure('Timeout chờ $finder sau $timeout');
+}
+
+/// Như [_waitFor] nhưng trả false thay vì throw khi timeout.
+Future<bool> _tryWaitFor(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return true;
+  }
+  return false;
 }

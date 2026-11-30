@@ -39,11 +39,10 @@ filter in-truyện-tranh, sticker POW!/BOOM! kéo-thả — rồi lưu hoặc sh
 
 ## ✨ Tính năng
 
-### 📷 Duo Capture — chụp đôi một nhịp
-- Chạm **SNAP!** lần 1 → chụp **camera sau**
-- App **tự động lật sang camera trước** với overlay chữ **"TIẾP!"** kiểu truyện tranh
-- Chạm **SNAP!** lần 2 → chụp **camera trước** → bay thẳng vào editor
-- Cho phép **chụp lại từng slot** (cam sau / cam trước) bất cứ lúc nào
+### 📷 Duo Capture — 2 camera đồng thời một nhịp
+- **Cả 2 camera mở cùng lúc**: preview camera sau full khung + camera trước làm panel **PiP comic nhỏ** chèn lên trên — kéo PiP tuỳ ý bằng một ngón tay
+- Chạm **SNAP!** một lần → chụp cả hai trong một nhịp (sau → trước tức thì, lệch chỉ vài trăm ms — chụp song song tuyệt đối làm HAL nhiều máy treo stream) → bay thẳng vào editor
+- Máy không hỗ trợ concurrent camera → tự động **fallback chụp nối tiếp** (shot sau → auto-flip "TIẾP!" → shot trước) kèm snackbar báo rõ, vẫn cho **chụp lại từng slot**
 - Tự nhận diện thiết bị thiếu camera trước/sau và báo bằng snackbar thay vì crash
 
 ### 🖼 Custom Duo Layout — 10 kiểu ghép
@@ -152,7 +151,8 @@ lib/
 ├── theme/
 │   └── comic_theme.dart       # palette, panel/shadow, ComicButton, halftone background
 ├── capture/
-│   └── capture_screen.dart    # duo sequential capture, auto-flip, slot thumbnails,
+│   └── capture_screen.dart    # dual concurrent capture (back full + front PiP kéo được),
+│                              # fallback sequential auto-flip nếu máy không hỗ trợ
 │                              #   strict camera lookup + missing-camera snackbar
 ├── editor/
 │   ├── editor_screen.dart     # tabs Layout/Filter/Sticker/Khung, SAVE!/SHARE!
@@ -172,7 +172,7 @@ lib/
 ```
 
 **Quyết định thiết kế đáng chú ý:**
-- *Duo sequential* thay vì concurrent: plugin `camera` không hỗ trợ 2 stream đồng thời trên đa số thiết bị → app chụp nối tiếp với auto-flip để trải nghiệm vẫn "một nhịp".
+- *Duo concurrent*: app ép implementation `camera_android` (Camera2 legacy) thay vì CameraX mặc định vì CameraX silently pause camera đầu tiên khi mở camera thứ hai. Nếu HAL từ chối concurrent session (đa số máy cũ), app tự fallback chụp nối tiếp kèm thông báo — trải nghiệm vẫn "một nhịp".
 - *Sticker vector thay vì PNG asset* → export qua `RepaintBoundary` luôn sắc nét ở mọi pixelRatio, sticker scale không vỡ.
 - *Filter trên bytes gốc trong isolate*, cache `(ảnh, filter)` → chuyển filter instant sau lần đầu.
 - Ảnh chụp được `bakeOrientation` (xoay theo EXIF) trước khi filter → không bị lật/ngả.
