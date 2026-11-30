@@ -41,7 +41,7 @@ filter in-truyện-tranh, sticker POW!/BOOM! kéo-thả — rồi lưu hoặc sh
 
 ### 📷 Duo Capture — 2 camera đồng thời một nhịp
 - **Cả 2 camera mở cùng lúc**: preview camera sau full khung + camera trước làm panel **PiP comic nhỏ** chèn lên trên — kéo PiP tuỳ ý bằng một ngón tay
-- Chạm **SNAP!** một lần → chụp **đồng thời cả hai** trong một nhịp → bay thẳng vào editor
+- Chạm **SNAP!** một lần → chụp cả hai trong một nhịp (sau → trước tức thì, lệch chỉ vài trăm ms — chụp song song tuyệt đối làm HAL nhiều máy treo stream) → bay thẳng vào editor
 - Máy không hỗ trợ concurrent camera → tự động **fallback chụp nối tiếp** (shot sau → auto-flip "TIẾP!" → shot trước) kèm snackbar báo rõ, vẫn cho **chụp lại từng slot**
 - Tự nhận diện thiết bị thiếu camera trước/sau và báo bằng snackbar thay vì crash
 
