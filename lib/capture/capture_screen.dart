@@ -44,6 +44,12 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   bool _showBurst = false;
   String? _error;
 
+  /// Chống chạy 2 lần _setup song song: dialog xin quyền gửi app
+  /// inactive -> resumed trong lúc setup đầu còn đang await, resume handler
+  /// nếu gọi _setup lần nữa sẽ mở camera kép (leak controller, front init
+  /// fail -> fallback giả).
+  Future<void>? _setupFuture;
+
   XFile? _rearShot;
   XFile? _frontShot;
 
@@ -54,7 +60,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _setup());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureSetup());
   }
 
   @override
@@ -76,8 +82,12 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       _rearController = null;
       _frontController = null;
     } else if (state == AppLifecycleState.resumed) {
-      _setup();
+      _ensureSetup();
     }
+  }
+
+  void _ensureSetup() {
+    _setupFuture ??= _setup().whenComplete(() => _setupFuture = null);
   }
 
   Future<void> _setup() async {
@@ -594,6 +604,11 @@ class _DualPreview extends StatelessWidget {
         final pipH = pipW / frontAspect;
         final maxX = boxW - pipW;
         final maxY = boxH - pipH;
+        // Cửa sổ quá thấp/hẹp (split-screen) có thể làm maxX/maxY âm ->
+        // clamp(0, âm) throw. Kẹp về 0: PiP tràn khung vẫn render được nhờ
+        // ClipRRect cha.
+        final safeMaxX = maxX > 0 ? maxX : 0.0;
+        final safeMaxY = maxY > 0 ? maxY : 0.0;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -612,12 +627,12 @@ class _DualPreview extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: (pipPos.dx * maxX).clamp(0.0, maxX),
-              top: (pipPos.dy * maxY).clamp(0.0, maxY),
+              left: pipPos.dx * safeMaxX,
+              top: pipPos.dy * safeMaxY,
               child: GestureDetector(
                 onPanUpdate: (d) => onPipMove(Offset(
-                  d.delta.dx / maxX,
-                  d.delta.dy / maxY,
+                  safeMaxX > 0 ? d.delta.dx / safeMaxX : 0.0,
+                  safeMaxY > 0 ? d.delta.dy / safeMaxY : 0.0,
                 )),
                 child: Container(
                   width: pipW,
@@ -932,6 +947,16 @@ class _PermissionPanel extends StatelessWidget {
                   color: ComicColors.yellow,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   onPressed: onRetry,
+                ),
+                const SizedBox(width: 10),
+                // Từ chối vĩnh viễn: Android không hiện dialog nữa, Retry vô
+                // ích — cần đưa user ra system Settings cấp lại quyền.
+                ComicButton(
+                  label: 'Mở Settings!',
+                  fontSize: 16,
+                  color: ComicColors.cyan,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  onPressed: openAppSettings,
                 ),
               ],
             ),
