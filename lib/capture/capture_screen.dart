@@ -192,7 +192,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       });
       return;
     }
-    if (!mounted) {
+    if (!mounted || _inBackground) {
       rear.dispose();
       return;
     }
@@ -214,7 +214,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       }
     }
 
-    if (!mounted) {
+    if (!mounted || _inBackground) {
       rear.dispose();
       front?.dispose();
       return;
