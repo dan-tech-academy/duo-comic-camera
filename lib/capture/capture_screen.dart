@@ -99,6 +99,11 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       });
       return;
     }
+    // User vừa cấp quyền từ system Settings quay lại: phải clear flag,
+    // không thì panel vẫn che preview dù camera mở thành công.
+    if (_permissionDenied && mounted) {
+      setState(() => _permissionDenied = false);
+    }
     try {
       _cameras = await availableCameras();
     } catch (e) {
@@ -938,8 +943,10 @@ class _PermissionPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 ComicButton(
                   label: 'Thử lại!',
@@ -948,7 +955,6 @@ class _PermissionPanel extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   onPressed: onRetry,
                 ),
-                const SizedBox(width: 10),
                 // Từ chối vĩnh viễn: Android không hiện dialog nữa, Retry vô
                 // ích — cần đưa user ra system Settings cấp lại quyền.
                 ComicButton(
