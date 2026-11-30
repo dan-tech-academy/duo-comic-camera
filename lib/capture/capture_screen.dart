@@ -50,6 +50,11 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   /// fail -> fallback giả).
   Future<void>? _setupFuture;
 
+  /// Teardown đang chạy khi app inactive. Setup sau resume PHẢI chờ xong —
+  /// dispose camera là async, reopen trong lúc HAL còn đóng dở sẽ làm
+  /// preview mở lại bị chết im lặng (đen).
+  Future<void>? _teardown;
+
   XFile? _rearShot;
   XFile? _frontShot;
 
@@ -75,19 +80,26 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive) {
-      _controller?.dispose();
-      _rearController?.dispose();
-      _frontController?.dispose();
+      final single = _controller;
+      final rear = _rearController;
+      final front = _frontController;
       _controller = null;
       _rearController = null;
       _frontController = null;
+      _teardown = Future.wait([
+        if (single != null) single.dispose(),
+        if (rear != null) rear.dispose(),
+        if (front != null) front.dispose(),
+      ]);
     } else if (state == AppLifecycleState.resumed) {
       _ensureSetup();
     }
   }
 
   void _ensureSetup() {
-    _setupFuture ??= _setup().whenComplete(() => _setupFuture = null);
+    _setupFuture ??= (_teardown ?? Future<void>.value())
+        .then((_) => _setup())
+        .whenComplete(() => _setupFuture = null);
   }
 
   Future<void> _setup() async {
@@ -432,7 +444,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
                   ),
                 ),
               ),
-              if (!_dualMode)
+              if (!_dualMode && _controller != null)
                 _DuoProgress(
                   rearShot: _rearShot,
                   frontShot: _frontShot,
@@ -443,9 +455,11 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
                 child: Column(
                   children: [
                     Text(
-                      _dualMode
-                          ? 'Cả 2 camera đang chạy — kéo PiP cam trước tuỳ ý!'
-                          : 'Chụp 2 shot: camera sau + camera trước!',
+                      _initializing
+                          ? 'Đang mở camera…'
+                          : _dualMode
+                              ? 'Cả 2 camera đang chạy — kéo PiP cam trước tuỳ ý!'
+                              : 'Chụp 2 shot: camera sau + camera trước!',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontFamily: ComicTheme.bodyFont,
